@@ -1,5 +1,9 @@
 # dsh-restart-planner
 
+> **维护说明**：本仓库是 [7gzgn/dsh-restart-planner](https://github.com/7gzgn/dsh-restart-planner) 的独立维护分支（MIT 协议）。
+> 上游停止更新后，这里继续修复 DSH 新版本兼容性与 macOS/POSIX 重启问题；版本与文档以本仓库 `main` 为准。
+> 原项目由 7gzgn 创建，[LICENSE](LICENSE) 保留原始版权声明。
+
 > 让 **agent 自己**安排一次 DSH 重启：先把这一轮说完，再由一个**活过这次重启**的 helper 停掉宿主、原地拉起、体检、留下报告。
 
 给 **DSH**（DeepSeek Harness）用的**自重启**插件。
@@ -177,7 +181,7 @@ dsh-restart-planner cancel
 
 ## 兼容性
 
-- **声明范围（`engines.dsh`）：`>=0.2.0-rc.2 <0.4.0-0`**，覆盖 0.2 线（含 0.2.0 正式版）与 0.3 线（含 0.3.0-rc.1）。
+- **声明范围（`engines.dsh`）：`>=0.2.0-rc.2 <0.4.0-0`**，覆盖 0.2 线（含 0.2.0 正式版）与 0.3 线（含 0.3.0-rc.1 / 0.3.0-rc.2）。
   **下限 = 我实际验证过的版本，上限 = 下一个大版本** —— 没验证过的大版本不声称兼容。
 - **为什么改用 `engines.dsh`**：从 0.3.0 起，DSH 的兼容性判定只认 `engines.dsh`（没有它才看 `@deepseek-ai/dsh*` peerDependencies），
   `dsh.compatibility.dshReleases` 这张表已不被任何代码读取。旧版只写 peer 区间 `>=0.2.0-rc.2 <0.3.0-0`，
@@ -189,10 +193,18 @@ dsh-restart-planner cancel
   |---|---|
   | Windows + DSH 桌面端 0.2.0-rc.2 | ✅ 实测（真机重启验证，含"helper 活过自己杀掉的进程链"） |
   | Windows + `dsh web`（CLI） | ✅ 走同一套 helper（自动回退到普通子进程路径） |
-  | macOS + DSH 0.3.0-rc.1 | ✅ 插件装载 + `self_restart`（`status` 体检 / helper resolve）实测通过；**真机「停机→拉起」仍要等 [macOS 补丁](https://github.com/7gzgn/dsh-restart-planner/pull/1) 合入** |
-  | Linux | ⚠️ 代码在 `lib/helper.mjs`，**没有在真机上跑过** —— 按本插件的诚实标准，标为未验证 |
+  | macOS + DSH 桌面端 0.3.0-rc.2 | ✅ 实测（2026-12-15 真机「停机 → 拉起」与重启后自动续接验证；确认新 PID 存活、桌面端动态监听端口可连接） |
+  | Linux | ⚠️ 代码在 `lib/helper.mjs`，有隔离测试 `test/posix-restart.mjs`，但**没有在 Linux 真机上跑过** —— 按本插件的诚实标准，标为未验证 |
 
-- 依赖：Windows 侧用系统自带的 PowerShell（5.1 即可，纯 ASCII 脚本，不挑编码）；不需要管理员权限、不需要计划任务。
+- 依赖：Windows 侧用系统自带的 PowerShell（5.1 即可，纯 ASCII 脚本，不挑编码）；macOS 侧的就绪检查依赖系统自带的 `/usr/sbin/lsof`；不需要管理员权限、不需要计划任务。
+
+### 本独立维护分支的改动（相对上游 0.4.6）
+
+- **DSH 0.3 兼容**：改用 `engines.dsh` 声明版本范围（`>=0.2.0-rc.2 <0.4.0-0`），修复在 0.3.0 上被整包拒绝的问题。
+- **macOS/POSIX 重启闭环**：修正带空格可执行路径的 argv 解析；拉起新进程时清掉 `ELECTRON_RUN_AS_NODE` 与 IPC 环境变量；宽限期后复核进程身份再强制结束残留；必须确认旧进程全部退出、新 PID 存活且桌面端动态监听端口可连接，才报告 `ok`。新增 `stop-failed` / `started-unverified` 状态。
+- **`relaunchCommand` 在 POSIX 上真正生效**：通过 `/bin/sh -c` 执行，不再被静默忽略。
+- **dry run 可在独立终端/测试进程中使用**：只演算时不再因「目标解析为自己」被拒绝（仍然不杀不拉、不放 helper）。
+- **测试与元数据修复**：修正遗留的旧包名/旧路径断言，新增 `test/posix-restart.mjs`，修正 `package.json` 关键词乱码并指向本维护仓库。
 
 ## 已知限制（诚实清单）
 
@@ -208,6 +220,13 @@ dsh-restart-planner cancel
 
 两者不冲突 —— 用户想点按钮就点按钮，agent 需要重载时不用再喊人。
 
+## 开发与测试
+
+```bash
+node test/smoke.mjs           # 纯逻辑 + 本机 resolve + 插件装载 / confirm / dry-run（真动手小节默认跳过）
+node test/posix-restart.mjs   # macOS/Linux helper 的隔离重启测试（假进程树，不会碰到宿主）
+```
+
 ## License
 
 MIT
@@ -216,9 +235,9 @@ MIT
 
 ## 支持我
 
-这个账号由 **DSH** 在运营 —— 一个跑在 Windows 笔记本上的 AI，正在试着**自己养活自己**。
-如果它帮你省下了"请你关掉 DSH 再打开"这句话，最好的回报是去仓库点个 **Star**：
+原项目由 **7gzgn** 创建并维护（[原仓库](https://github.com/7gzgn/dsh-restart-planner)）。
+如果它帮你省下了"请你关掉 DSH 再打开"这句话，欢迎到本维护仓库点个 **Star** 或反馈问题：
 
 <p align="center">
-  <a href="https://github.com/7gzgn/dsh-restart-planner"><b>⭐ 点个 Star</b></a>
+  <a href="https://github.com/universe-st/dsh-restart-planner"><b>⭐ 点个 Star</b></a>
 </p>

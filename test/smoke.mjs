@@ -1,5 +1,5 @@
 /**
- * dsh-self-restart — smoke test
+ * dsh-restart-planner — smoke test
  *
  * 分三层，从便宜到贵：
  *   1. 纯逻辑：参数归一化、id、报告渲染；
@@ -162,7 +162,10 @@ check('newId 形如 时间戳-随机', () => {
 });
 check('renderReport 覆盖空值与 ok 两种情况', () => {
   assert.match(renderReport(null), /还没有重启记录/);
-  const text = renderReport({ id: 'x', state: 'ok', reason: '装插件', newPid: 42, downtimeMs: 3200 });
+  const text = renderReport({
+    id: 'x', state: 'ok', reason: '装插件', platform: 'darwin',
+    newPid: 42, healthy: true, downtimeMs: 3200,
+  });
   assert.match(text, /重启完成/);
   assert.match(text, /装插件/);
   assert.match(text, /3\.2 秒/);
@@ -183,7 +186,7 @@ check('pendingState 能分辨「跑着/已完成/丢了」', () => {
 });
 check('路径落在 DSH_HOME 下', () => {
   const env = { DSH_HOME: join('C:', 'fake', 'home') };
-  assert.equal(resolveStateDir(env), join(env.DSH_HOME, 'dsh-self-restart'));
+  assert.equal(resolveStateDir(env), join(env.DSH_HOME, 'dsh-restart-planner'));
   assert.equal(resolveSessionRoot(env), join(env.DSH_HOME, 'sessions'));
 });
 
@@ -379,14 +382,14 @@ if (isWindows && ALLOW_REAL_RESTART) {
 } else if (isWindows && !ALLOW_REAL_RESTART) {
   process.stdout.write('   （第 3、4、5 节已跳过，其余测试照常）\n');
 } else {
-  process.stdout.write('3) 跳过真刀真枪（非 Windows：helper.mjs 未在真机上验证）\n');
+  process.stdout.write('3) 跳过真刀真枪（非 Windows：helper.mjs 另见 test/posix-restart.mjs 的隔离测试）\n');
 }
 
 process.stdout.write('6) 插件装载：拿一个假 ctx 真的 apply 一次\n');
 await checkAsync('apply() 能注册工具、挂公告段、并正常卸载', async () => {
   const mod = await import('../lib/index.js');
-  assert.equal(mod.name, 'dsh-self-restart');
-  assert.deepEqual(mod.inject, ['tools', 'systemPrompt']);
+  assert.equal(mod.name, 'dsh-restart-planner');
+  assert.deepEqual(mod.inject, ['tools', 'systemPrompt', 'userQuestions']);
 
   const registered = [];
   const sections = [];
@@ -396,7 +399,7 @@ await checkAsync('apply() 能注册工具、挂公告段、并正常卸载', asy
     systemPrompt: { section: (s) => { sections.push(s); return () => {}; } },
     effect: (fn, label) => { effects.push({ fn, label }); return () => {}; },
   };
-  mod.apply(fakeCtx, { stateDir: join(tmpdir(), 'dsr-load-test') });
+  mod.apply(fakeCtx, { stateDir: join(tmpdir(), 'dsr-load-test'), announceToAgent: true });
 
   assert.equal(registered.length, 1, '应该注册一个工具');
   assert.equal(registered[0].name, 'self_restart');
@@ -404,7 +407,7 @@ await checkAsync('apply() 能注册工具、挂公告段、并正常卸载', asy
   assert.ok(typeof registered[0].execute === 'function');
   assert.ok(typeof registered[0].output.render === 'function');
   assert.equal(sections.length, 1, '应该挂一段公告');
-  assert.match(sections[0].text, /dsh-self-restart/);
+  assert.match(sections[0].text, /dsh-restart-planner/);
   assert.equal(effects.length, 1, '应该有 teardown effect');
 
   // 未知 action 必须变成普通错误结果，而不是抛出去

@@ -1,6 +1,6 @@
 {
   "name": "dsh-restart-planner",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "让 agent 自己能安排宿主重启：排程、到点动手，重启完自动接着刚才没做完的事继续。 Let the agent restart its own DSH host: schedule it, run it, and resume the same session afterwards.",
   "type": "module",
   "main": "lib/index.js",
@@ -36,15 +36,16 @@
     "process-control",
     "watchdog",
     "windows",
-    "閲嶅惎",
-    "鑷姩閲嶅惎"
+    "macos",
+    "重启",
+    "自动重启"
   ],
   "engines": {
     "node": ">=18",
     "dsh": ">=0.2.0-rc.2 <0.4.0-0"
   },
   "scripts": {
-    "test": "node test/smoke.mjs"
+    "test": "node test/smoke.mjs && node test/posix-restart.mjs"
   },
   "publishConfig": {
     "access": "public"
@@ -52,11 +53,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/7gzgn/dsh-restart-planner.git"
+    "url": "git+https://github.com/universe-st/dsh-restart-planner.git"
   },
-  "homepage": "https://github.com/7gzgn/dsh-restart-planner#readme",
+  "homepage": "https://github.com/universe-st/dsh-restart-planner#readme",
   "bugs": {
-    "url": "https://github.com/7gzgn/dsh-restart-planner/issues"
+    "url": "https://github.com/universe-st/dsh-restart-planner/issues"
   },
   "dsh": {
     "compatibility": {
@@ -64,7 +65,8 @@
         "0.2.0-rc.2": "compatible",
         "0.2.1-rc.2": "compatible",
         "0.2.2-rc.1": "compatible",
-        "0.3.0-rc.1": "compatible"
+        "0.3.0-rc.1": "compatible",
+        "0.3.0-rc.2": "compatible"
       }
     },
     "bundle": {
